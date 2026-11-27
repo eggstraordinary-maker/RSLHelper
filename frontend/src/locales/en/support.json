@@ -1,0 +1,37 @@
+{
+  "openDictionary": "Open the dictionary",
+  "help": {
+    "intro": "Sign Language Assistant helps you learn Russian Sign Language from video examples and track your independent practice.",
+    "guide": {
+      "title": "How to use the app",
+      "dictionary": "You can use the dictionary without an account. Find a sign by name or category and open its video.",
+      "learning": "Sign in with a verified email address, open Learning, and select a lesson in Alphabet or Basic Signs.",
+      "progress": "Watch the example, repeat the sign, and mark a repetition or complete the lesson. Using the camera is optional."
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "recognitionQuestion": "Is sign recognition available?",
+      "recognitionAnswer": "The recognition service is currently unavailable. You can use the camera to check your own form. You mark your progress yourself.",
+      "cameraQuestion": "Why won't my camera start?",
+      "cameraAnswer": "Open the app over HTTPS or on localhost. Check that your camera is connected, available, and allowed in your browser settings."
+    }
+  },
+  "privacy": {
+    "intro": "This page describes how the current version of the app uses data.",
+    "account": {
+      "title": "Account and progress",
+      "description": "When you register, the app uses your name and email address. We use the address for account verification and password reset messages. Your repetitions and completed lessons are saved in your profile.",
+      "controls": "In your profile, you can review your progress, change your name or password, and delete your account. Deleting your account removes your profile and associated lesson progress.",
+      "openProfile": "Open your profile"
+    },
+    "browser": {
+      "title": "Browser data",
+      "description": "The app stores session data, your language preference, and guest mode settings in your browser. Sign out to end the session on this device."
+    },
+    "camera": {
+      "title": "Camera",
+      "description": "You can see the camera preview only on your device. The app does not record or send it to the server. The app never requests microphone access for this preview.",
+      "controls": "Use the stop button to turn off your camera. Leaving the page also turns it off."
+    }
+  }
+}

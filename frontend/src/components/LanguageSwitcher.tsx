@@ -5,7 +5,7 @@ import { languageApi } from '../services/api';
 const LanguageSwitcher: React.FC = () => {
   const { i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
-  const [currentLang, setCurrentLang] = useState(i18n.language);
+  const currentLang = i18n.resolvedLanguage ?? i18n.language;
 
   const languages = {
     ru: { code: 'ru', name: 'Русский', flag: '🇷🇺' },
@@ -14,7 +14,6 @@ const LanguageSwitcher: React.FC = () => {
 
   const changeLanguage = async (lng: string) => {
     await i18n.changeLanguage(lng);
-    setCurrentLang(lng);
     setIsOpen(false);
     
     // Сохраняем в localStorage для клиента
@@ -36,8 +35,8 @@ const LanguageSwitcher: React.FC = () => {
         aria-expanded={isOpen}
         aria-haspopup="true"
       >
-        <span>{languages[currentLang as keyof typeof languages]?.flag || '🌐'}</span>
-        <span className="hidden sm:inline">
+        <span aria-hidden="true">{languages[currentLang as keyof typeof languages]?.flag || '🌐'}</span>
+        <span className="sr-only sm:not-sr-only">
           {languages[currentLang as keyof typeof languages]?.name || currentLang}
         </span>
         <svg

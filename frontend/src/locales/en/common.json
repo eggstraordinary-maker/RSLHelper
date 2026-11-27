@@ -1,6 +1,6 @@
 {
   "app_title": "Sign Language Assistant",
-  "app_description": "Recognition and learning of Russian sign language",
+  "app_description": "Russian Sign Language dictionary and lessons",
   "welcome": "Welcome",
   "login": "Login",
   "register": "Register",
@@ -8,7 +8,7 @@
   "or_continue_as_guest": "Or continue as guest",
   "continue_as_guest": "Continue without registration",
   "guest_mode": "Guest mode",
-  "guest_mode_warning": "You are in guest mode. Only dictionary is available.",
+  "guest_mode_warning": "The dictionary is available without an account.",
   "register_for_full_access": "Register for full access",
   "requires_authentication": "Requires authentication",
   "dictionary": "Dictionary",
@@ -20,6 +20,9 @@
   "notFound": "404 — Page not found",
   "accessDenied": "You do not have permission to access this section.",
   "navigation": "Application sections",
+  "support_navigation": "Help and privacy navigation",
+  "help": "Help",
+  "privacy": "Privacy",
   "loading": "Loading...", 
   "exit_guest_mode": "Exit Guest Mode"
 }

@@ -14,6 +14,8 @@ import ru from '../locales/ru/common.json';
 import en from '../locales/en/common.json';
 import ruAuth from '../locales/ru/auth.json';
 import enAuth from '../locales/en/auth.json';
+import ruSupport from '../locales/ru/support.json';
+import enSupport from '../locales/en/support.json';
 import { returnPath } from './returnPath';
 
 vi.mock('../pages/Dictionary', () => ({ default: () => <h2>dictionary-content</h2> }));
@@ -27,7 +29,10 @@ const publicApi = new MockAdapter(publicApiClient);
 async function show(path: string, language: 'ru' | 'en' = 'ru', state?: unknown) {
   const i18n = createInstance();
   await i18n.use(initReactI18next).init({ lng: language, fallbackLng: 'ru', defaultNS: 'common',
-    resources: { ru: { common: ru, auth: ruAuth }, en: { common: en, auth: enAuth } }, interpolation: { escapeValue: false } });
+    resources: {
+      ru: { common: ru, auth: ruAuth, support: ruSupport },
+      en: { common: en, auth: enAuth, support: enSupport },
+    }, interpolation: { escapeValue: false } });
   const router = createMemoryRouter([{ path: '*', element: <AuthProvider><App /></AuthProvider> }],
     { initialEntries: [{ pathname: path, state }] });
   const view = render(<I18nextProvider i18n={i18n}><RouterProvider router={router} /></I18nextProvider>);
@@ -50,6 +55,34 @@ describe('application routes', () => {
     const second = await show('/dictionary');
     await screen.findByText('dictionary-content');
     expect(second.router.state.location.pathname).toBe('/dictionary');
+    expect(screen.getByRole('link', { name: ru.help }).getAttribute('href')).toBe('/help');
+  });
+
+  it.each([
+    { language: 'ru', common: ru, support: ruSupport },
+    { language: 'en', common: en, support: enSupport },
+  ] as const)('shows public help and privacy in $language', async ({ language, common, support }) => {
+    const { router } = await show('/help', language);
+    const heading = await screen.findByRole('heading', { name: common.help });
+    expect(document.activeElement).toBe(heading);
+    expect(screen.getByText(support.help.faq.recognitionAnswer)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('link', { name: common.privacy }));
+    expect(router.state.location.pathname).toBe('/privacy');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: common.privacy }));
+    expect(screen.getByText(support.privacy.camera.description)).toBeTruthy();
+    expect(screen.getByRole('link', { name: support.privacy.account.openProfile }).getAttribute('href')).toBe('/profile');
+  });
+
+  it('opens privacy while a saved session is still being restored', async () => {
+    setSessionTokens(tokens);
+    const pending = deferred();
+    api.onGet('/users/me').replyOnce(() => pending.promise);
+    const { router } = await show('/privacy');
+    await screen.findByRole('heading', { name: ru.privacy });
+    expect(router.state.location.pathname).toBe('/privacy');
+    await act(async () => { pending.resolve([503, {}]); });
+    expect(screen.getByRole('heading', { name: ru.privacy })).toBeTruthy();
   });
 
   it.each(['/learning', '/translator', '/profile', '/admin', '/admin/catalog'])('requires login for direct guest access to %s', async path => {

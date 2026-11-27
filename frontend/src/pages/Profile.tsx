@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { AccountField, AccountFeedback, useAccountAction, actionClass } from '../features/auth';
 import type { ProgressStats } from '../types/api';
+import SupportLinks from '../components/SupportLinks';
 
 export default function Profile() {
   const { t } = useTranslation('auth');
@@ -90,5 +91,6 @@ export default function Profile() {
         <button type="button" disabled={deletion.pending} onClick={() => { setDeleting(false); setDeletePassword(''); }}>{t('cancel')}</button>
       </form>}
     </section>
+    <SupportLinks />
   </main>;
 }

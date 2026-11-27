@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import BottomNav, { type Tab } from '../components/BottomNav';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import SupportLinks from '../components/SupportLinks';
 import { useAuth } from '../contexts/AuthContext';
 import { SessionStatus } from '../features/auth';
 
@@ -37,7 +38,7 @@ export function AppShell() {
           <button className="px-4 py-2 rounded-md bg-gray-200" onClick={leave}>{t('exit_guest_mode')}</button>
         </>}
       </div>
-    </div></header>
+    </div><div className="container mx-auto px-4 pb-2"><SupportLinks /></div></header>
     <main className="flex-1 container mx-auto px-4 py-6 pb-24">
       {!user && <p className="mb-4 p-4 rounded bg-amber-50 text-amber-800"><span>{t('guest_mode_warning')}</span>{' '}
         <Link to="/register" className="text-indigo-600">{t('register_for_full_access')}</Link>
