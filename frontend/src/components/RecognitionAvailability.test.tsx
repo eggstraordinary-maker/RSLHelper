@@ -2,6 +2,9 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { createInstance } from 'i18next';
+import { I18nextProvider, initReactI18next } from 'react-i18next';
+import ruCamera from '../locales/ru/camera.json';
 import RecognitionAvailability from './RecognitionAvailability';
 import { recognitionApi } from '../services/api';
 
@@ -13,7 +16,9 @@ it('shows unavailable status and retries a failed connection without inventing r
     protocol_version: '1.0', available: false, configured: false, transport: 'websocket',
     reason: 'not_configured', max_frame_bytes: 262144, max_frames_per_second: 5, max_in_flight: 2,
   });
-  render(<RecognitionAvailability />);
+  const i18n = createInstance();
+  await i18n.use(initReactI18next).init({ lng: 'ru', fallbackLng: 'ru', resources: { ru: { camera: ruCamera } } });
+  render(<I18nextProvider i18n={i18n}><RecognitionAvailability /></I18nextProvider>);
   await screen.findByText(/Соединение с сервисом распознавания не установлено/);
   fireEvent.click(screen.getByRole('button', { name: 'Проверить доступность снова' }));
   await screen.findByText(/Сервис распознавания ещё не подключён/);

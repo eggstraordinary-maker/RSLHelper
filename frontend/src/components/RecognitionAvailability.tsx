@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { recognitionApi } from '../services/api';
 import { getRecognitionConfig } from '../services/recognitionConfig';
 
 export default function RecognitionAvailability() {
+  const { t } = useTranslation('camera');
   const [state, setState] = useState<'checking' | 'unavailable' | 'disconnected'>('checking');
   const [retry, setRetry] = useState(0);
 
@@ -20,10 +22,10 @@ export default function RecognitionAvailability() {
   }, [retry]);
 
   return <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
-    {state === 'checking' ? 'Проверка доступности распознавания…' : <>
-      <p className="font-medium">Автоматическое распознавание сейчас недоступно.</p>
-      <p>{state === 'disconnected' ? 'Соединение с сервисом распознавания не установлено.' : 'Сервис распознавания ещё не подключён.'} Можно использовать камеру для самопроверки.</p>
-      <button className="mt-2 underline" onClick={() => setRetry(value => value + 1)}>Проверить доступность снова</button>
+    {state === 'checking' ? t('recognition.checking') : <>
+      <p className="font-medium">{t('recognition.unavailable')}</p>
+      <p>{t(state === 'disconnected' ? 'recognition.disconnected' : 'recognition.notConnected')}</p>
+      <button type="button" className="mt-2 underline" onClick={() => setRetry(value => value + 1)}>{t('recognition.retry')}</button>
     </>}
   </div>;
 }

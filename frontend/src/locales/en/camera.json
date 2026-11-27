@@ -1,0 +1,34 @@
+{
+  "region": "Camera for practice",
+  "preview": "Camera preview",
+  "start": "Turn on camera",
+  "cancelStart": "Cancel camera startup",
+  "stop": "Turn off camera",
+  "consent": {
+    "title": "Before turning on the camera",
+    "scope": "Consent applies to this camera session only.",
+    "readPrivacy": "How the app uses data",
+    "agree": "I agree to use the camera for practice",
+    "decline": "Continue without the camera",
+    "review": "Show camera terms"
+  },
+  "status": {
+    "idle": "The camera is off.",
+    "declined": "You can continue without the camera.",
+    "starting": "Starting the camera…",
+    "active": "The camera is on for practice. Video stays on this device.",
+    "denied": "Camera access is blocked. Allow access in your browser settings and try again.",
+    "missing": "No camera was found. Connect a camera and try again.",
+    "disconnected": "The camera is disconnected or in use. Check the connection and other apps.",
+    "unsupported": "This browser does not support camera access.",
+    "insecure": "Open the app over HTTPS or on localhost to use the camera.",
+    "error": "The camera could not start. Try again."
+  },
+  "recognition": {
+    "checking": "Checking recognition availability…",
+    "unavailable": "Automatic recognition is currently unavailable.",
+    "disconnected": "The app could not connect to the recognition service.",
+    "notConnected": "The recognition service has not been connected yet.",
+    "retry": "Check availability again"
+  }
+}
