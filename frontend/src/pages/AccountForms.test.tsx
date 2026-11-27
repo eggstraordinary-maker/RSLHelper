@@ -170,7 +170,7 @@ describe('profile and guest flow', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Войти' }));
     const guest = screen.getAllByRole('button', { name: 'Продолжить без регистрации' });
     fireEvent.click(guest[0]);
-    await screen.findByText('Вы в гостевом режиме. Доступен только словарь.');
+    await screen.findByText('Словарь доступен без регистрации.');
     expect(localStorage.getItem('guest_mode')).toBe('true');
   });
 });

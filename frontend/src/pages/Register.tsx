@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { AccountField, AccountFeedback, ResendVerification, useAccountAction, actionClass } from '../features/auth';
+import SupportLinks from '../components/SupportLinks';
 
 export default function Register() {
   const { t } = useTranslation('auth');
@@ -37,5 +38,6 @@ export default function Register() {
     {created && <p role="status">{t('accountCreated')}</p>}
     <ResendVerification initialEmail={email} key={created ? email : 'initial'} />
     <Link className="block text-indigo-700" to="/">{t('home')}</Link>
+    <SupportLinks />
   </main>;
 }

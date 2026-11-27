@@ -108,7 +108,7 @@ test('guest mode survives reload and an anonymous profile returns to the entry s
   await page.getByRole('button', { name: 'Продолжить без регистрации', exact: true }).click();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Словарь жестов', exact: true })).toBeVisible();
-  await expect(page.getByText('Вы в гостевом режиме. Доступен только словарь.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Словарь доступен без регистрации.', { exact: true })).toBeVisible();
 });
 
 test('logout propagates to another open profile tab', async ({ page, context }) => {

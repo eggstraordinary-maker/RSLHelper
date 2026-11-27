@@ -14,6 +14,8 @@ import Register from './pages/Register';
 import EmailVerification from './pages/EmailVerification';
 import PasswordResetPage from './pages/PasswordResetPage';
 import Profile from './pages/Profile';
+import SupportPage from './pages/SupportPage';
+import SupportLinks from './components/SupportLinks';
 
 function Landing() {
   const { user, isGuest, isLoading, sessionError, enterGuestMode } = useAuth();
@@ -34,6 +36,7 @@ function Landing() {
           {t('continue_as_guest')} →
         </button>
       </div>
+      <SupportLinks />
     </div>
   </main>;
 }
@@ -45,9 +48,10 @@ function LoginRoute() {
   const destination = returnPath(location.state);
   if (isLoading || sessionError) return <SessionStatus />;
   if (user) return <Navigate to={destination} replace />;
-  return <main className="max-w-md mx-auto p-4">
+  return <main className="max-w-md mx-auto space-y-4 p-4">
     <LoginPage onClose={() => navigate('/')} onLoginSuccess={() => undefined}
       onGuestMode={() => { enterGuestMode(); navigate('/dictionary', { replace: true }); }} />
+    <SupportLinks />
   </main>;
 }
 
@@ -80,6 +84,8 @@ export default function App() {
   return <Routes>
     <Route path="/" element={<Landing />} />
     <Route path="/login" element={<LoginRoute />} />
+    <Route path="/help" element={<SupportPage page="help" />} />
+    <Route path="/privacy" element={<SupportPage page="privacy" />} />
     <Route element={<AppShell />}>
       <Route path="/dictionary" element={<Dictionary />} />
       <Route path="/learning" element={<RequireSession><Learning /></RequireSession>} />

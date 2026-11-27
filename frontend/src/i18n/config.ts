@@ -15,10 +15,15 @@ import enDictionary from '../locales/en/dictionary.json';
 import enLearning from '../locales/en/learning.json';
 import ruAdmin from '../locales/ru/admin.json';
 import enAdmin from '../locales/en/admin.json';
+import ruSupport from '../locales/ru/support.json';
+import enSupport from '../locales/en/support.json';
 
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
+  .on('languageChanged', language => {
+    document.documentElement.lang = i18n.resolvedLanguage ?? language;
+  })
   .init({
     resources: {
       ru: {
@@ -27,6 +32,7 @@ i18n
         dictionary: ruDictionary,
         learning: ruLearning,
         admin: ruAdmin,
+        support: ruSupport,
       },
       en: {
         common: enCommon,
@@ -34,12 +40,13 @@ i18n
         dictionary: enDictionary,
         learning: enLearning,
         admin: enAdmin,
+        support: enSupport,
       },
     },
     fallbackLng: 'ru',
     debug: import.meta.env.DEV,
     
-    ns: ['common', 'auth', 'dictionary', 'learning', 'admin'],
+    ns: ['common', 'auth', 'dictionary', 'learning', 'admin', 'support'],
     defaultNS: 'common',
     
     interpolation: {
