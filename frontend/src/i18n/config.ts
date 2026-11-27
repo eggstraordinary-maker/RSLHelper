@@ -17,6 +17,8 @@ import ruAdmin from '../locales/ru/admin.json';
 import enAdmin from '../locales/en/admin.json';
 import ruSupport from '../locales/ru/support.json';
 import enSupport from '../locales/en/support.json';
+import ruCamera from '../locales/ru/camera.json';
+import enCamera from '../locales/en/camera.json';
 
 i18n
   .use(LanguageDetector)
@@ -33,6 +35,7 @@ i18n
         learning: ruLearning,
         admin: ruAdmin,
         support: ruSupport,
+        camera: ruCamera,
       },
       en: {
         common: enCommon,
@@ -41,12 +44,13 @@ i18n
         learning: enLearning,
         admin: enAdmin,
         support: enSupport,
+        camera: enCamera,
       },
     },
     fallbackLng: 'ru',
     debug: import.meta.env.DEV,
     
-    ns: ['common', 'auth', 'dictionary', 'learning', 'admin', 'support'],
+    ns: ['common', 'auth', 'dictionary', 'learning', 'admin', 'support', 'camera'],
     defaultNS: 'common',
     
     interpolation: {

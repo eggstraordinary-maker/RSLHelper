@@ -1,26 +1,25 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import RecognitionAvailability from './RecognitionAvailability';
 
 type CameraState = 'idle' | 'starting' | 'active' | 'denied' | 'missing' | 'disconnected' | 'unsupported' | 'insecure' | 'error';
-const messages: Record<CameraState, string> = {
-  idle: 'Камера выключена.',
-  starting: 'Запуск камеры…',
-  active: 'Камера включена для самопроверки. Видео не отправляется на сервер.',
-  denied: 'Доступ к камере запрещён. Разрешите его в настройках браузера и повторите попытку.',
-  missing: 'Камера не найдена. Подключите устройство и повторите попытку.',
-  disconnected: 'Камера отключена или занята другим приложением. Проверьте подключение.',
-  unsupported: 'Этот браузер не поддерживает доступ к камере.',
-  insecure: 'Для доступа к камере откройте приложение через HTTPS или localhost.',
-  error: 'Не удалось включить камеру. Повторите попытку.',
-};
+type Consent = 'pending' | 'accepted' | 'declined';
 
 export default function CameraView() {
+  const { t } = useTranslation(['camera', 'support']);
+  const conditionsId = useId();
   const video = useRef<HTMLVideoElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
+  const action = useRef<HTMLButtonElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const generation = useRef(0);
   const mounted = useRef(false);
   const starting = useRef(false);
   const [state, setState] = useState<CameraState>('idle');
+  const [consent, setConsent] = useState<Consent>('pending');
+  const inUse = state === 'active' || state === 'starting';
+  const showConditions = !inUse && consent !== 'declined';
 
   const release = () => {
     if (stream.current) {
@@ -47,13 +46,20 @@ export default function CameraView() {
     generation.current += 1;
     starting.current = false;
     release();
+    status.current?.focus();
     setState('idle');
   };
 
+  const reportError = (next: CameraState) => {
+    if (document.activeElement === action.current) status.current?.focus();
+    setState(next);
+  };
+
   const start = async () => {
-    if (starting.current || stream.current) return;
-    if (!window.isSecureContext) { setState('insecure'); return; }
-    if (!navigator.mediaDevices?.getUserMedia) { setState('unsupported'); return; }
+    if (consent !== 'accepted' || starting.current || stream.current) return;
+    setConsent('pending');
+    if (!window.isSecureContext) { reportError('insecure'); return; }
+    if (!navigator.mediaDevices?.getUserMedia) { reportError('unsupported'); return; }
     const request = ++generation.current;
     starting.current = true;
     setState('starting');
@@ -72,7 +78,7 @@ export default function CameraView() {
             generation.current += 1;
             starting.current = false;
             release();
-            setState('disconnected');
+            reportError('disconnected');
           }
         };
       });
@@ -86,7 +92,7 @@ export default function CameraView() {
       // DOMException and errors from another realm need not inherit this Error.
       const name = typeof error === 'object' && error !== null && 'name' in error
         && typeof error.name === 'string' ? error.name : '';
-      setState(name === 'NotAllowedError' || name === 'SecurityError' ? 'denied'
+      reportError(name === 'NotAllowedError' || name === 'SecurityError' ? 'denied'
         : name === 'NotFoundError' || name === 'DevicesNotFoundError' ? 'missing'
         : name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError' ? 'disconnected' : 'error');
     } finally {
@@ -94,15 +100,37 @@ export default function CameraView() {
     }
   };
 
-  return <section className="space-y-3 rounded-lg border bg-white p-4" aria-label="Камера для самопроверки">
+  return <section className="space-y-3 rounded-lg border bg-white p-4" aria-label={t('region')}>
     <RecognitionAvailability />
-    <video ref={video} hidden={state !== 'active'} autoPlay playsInline muted aria-label="Просмотр камеры"
+    <video ref={video} hidden={state !== 'active'} autoPlay playsInline muted aria-label={t('preview')}
       className="w-full max-w-md rounded-lg border" />
-    <p role="status" aria-live="polite">{messages[state]}</p>
+    <p ref={status} tabIndex={-1} role="status">{t(`status.${consent === 'declined' ? 'declined' : state}`)}</p>
+    {showConditions && <fieldset className="min-w-0 space-y-3 rounded-md border p-3" aria-describedby={conditionsId}>
+      <legend className="font-medium">{t('consent.title')}</legend>
+      <div id={conditionsId} className="space-y-2 text-sm text-gray-700">
+        <p>{t('support:privacy.camera.description')}</p>
+        <p>{t('consent.scope')}</p>
+      </div>
+      <Link to="/privacy" className="text-sm text-indigo-700 underline underline-offset-2">{t('consent.readPrivacy')}</Link>
+      <label className="flex items-start gap-2 text-sm font-medium">
+        <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-indigo-600" checked={consent === 'accepted'}
+          onChange={event => setConsent(event.target.checked ? 'accepted' : 'pending')} />
+        {t('consent.agree')}
+      </label>
+    </fieldset>}
     <div className="flex flex-wrap gap-2">
-      {state === 'active' || state === 'starting'
-        ? <button onClick={stop} className="rounded border px-3 py-2">{state === 'starting' ? 'Отменить запуск камеры' : 'Выключить камеру'}</button>
-        : <button onClick={() => void start()} className="rounded bg-indigo-600 px-3 py-2 text-white">Включить камеру</button>}
+      {consent !== 'declined' && <button
+        ref={action}
+        type="button"
+        onClick={inUse ? stop : () => void start()}
+        disabled={!inUse && consent !== 'accepted'}
+        className={inUse ? 'rounded border px-3 py-2' : 'rounded bg-indigo-600 px-3 py-2 text-white disabled:bg-gray-200 disabled:text-gray-600'}
+      >{t(inUse ? (state === 'starting' ? 'cancelStart' : 'stop') : 'start')}</button>}
+      {!inUse && <button type="button" className="rounded border px-3 py-2" onClick={() => {
+        setConsent(consent === 'declined' ? 'pending' : 'declined');
+        setState('idle');
+        status.current?.focus();
+      }}>{t(consent === 'declined' ? 'consent.review' : 'consent.decline')}</button>}
     </div>
   </section>;
 }

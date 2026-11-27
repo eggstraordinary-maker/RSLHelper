@@ -123,7 +123,7 @@ function LearningSession() {
           <p className="mt-2 text-sm text-gray-600">{t('practiceInstructions')}</p>
         </div>
         <LessonMedia key={`${selected.lesson_id}:${selected.version}:${selected.media_url}`} src={videosApi.streamUrl(selected.media_url)} />
-        <CameraView />
+        <CameraView key={selected.lesson_id} />
         <section className="rounded-lg border bg-white p-4" aria-label={t('practiceTitle')}>
           <h3 className="font-semibold">{t('practiceTitle')}</h3>
           {progressLoading ? <p role="status">{t('loadingProgress')}</p> : <>

@@ -2,17 +2,34 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createInstance } from 'i18next';
+import { I18nextProvider, initReactI18next } from 'react-i18next';
+import { MemoryRouter } from 'react-router-dom';
+import ruCamera from '../locales/ru/camera.json';
+import ruSupport from '../locales/ru/support.json';
 import CameraView from './CameraView';
 
 vi.mock('./RecognitionAvailability', () => ({ default: () => <div>Recognition unavailable</div> }));
 const getUserMedia = vi.fn();
 const track = () => ({ stop: vi.fn(), onended: null as (() => void) | null });
 const media = (tracks = [track()]) => ({ getTracks: () => tracks }) as unknown as MediaStream;
-const start = () => fireEvent.click(screen.getByRole('button', { name: 'Включить камеру' }));
+const startButton = () => screen.getByRole('button', { name: ruCamera.start }) as HTMLButtonElement;
+const agreement = () => screen.getByRole('checkbox', { name: ruCamera.consent.agree }) as HTMLInputElement;
+const start = () => {
+  fireEvent.click(agreement());
+  fireEvent.click(startButton());
+};
+const i18n = createInstance();
+const renderCamera = () => render(
+  <I18nextProvider i18n={i18n}><MemoryRouter><CameraView /></MemoryRouter></I18nextProvider>,
+);
 const initialMediaDevices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
 
 describe('camera lifecycle', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await i18n.use(initReactI18next).init({
+      lng: 'ru', fallbackLng: 'ru', resources: { ru: { camera: ruCamera, support: ruSupport } },
+    });
     getUserMedia.mockReset();
     vi.stubGlobal('isSecureContext', true);
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
@@ -26,19 +43,47 @@ describe('camera lifecycle', () => {
     else Reflect.deleteProperty(navigator, 'mediaDevices');
   });
 
-  it('requests access only on click and stops every track on stop and unmount', async () => {
+  it('requests video only after consent and an explicit start, and stops all tracks', async () => {
     const tracks = [track(), track()];
-    getUserMedia.mockResolvedValue(media(tracks));
-    const view = render(<CameraView />);
+    const secondTracks = [track()];
+    getUserMedia.mockResolvedValueOnce(media(tracks)).mockResolvedValueOnce(media(secondTracks));
+    const view = renderCamera();
+    expect(screen.getByText(ruSupport.privacy.camera.description)).toBeTruthy();
+    expect(agreement().checked).toBe(false);
+    expect(startButton().disabled).toBe(true);
+    fireEvent.click(startButton());
     expect(getUserMedia).not.toHaveBeenCalled();
-    start();
+    fireEvent.click(agreement());
+    expect(startButton().disabled).toBe(false);
+    expect(getUserMedia).not.toHaveBeenCalled();
+    fireEvent.click(startButton());
     await screen.findByRole('button', { name: 'Выключить камеру' });
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(getUserMedia).toHaveBeenCalledWith(expect.objectContaining({ audio: false, video: expect.any(Object) }));
     fireEvent.click(screen.getByRole('button', { name: 'Выключить камеру' }));
     tracks.forEach(item => expect(item.stop).toHaveBeenCalledTimes(1));
+    expect(agreement().checked).toBe(false);
+    expect(startButton().disabled).toBe(true);
+    expect(document.activeElement).toBe(screen.getByText(ruCamera.status.idle));
     start();
     await screen.findByRole('button', { name: 'Выключить камеру' });
     view.unmount();
-    tracks.forEach(item => expect(item.stop).toHaveBeenCalledTimes(2));
+    expect(secondTracks[0].stop).toHaveBeenCalledOnce();
+  });
+
+  it('discards checked consent on refusal and requires a new choice on reopening', () => {
+    renderCamera();
+    expect(screen.getByRole('link', { name: ruCamera.consent.readPrivacy }).getAttribute('href')).toBe('/privacy');
+    fireEvent.click(agreement());
+    fireEvent.click(screen.getByRole('button', { name: ruCamera.consent.decline }));
+    expect(screen.getByText(ruCamera.status.declined)).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: ruCamera.start })).toBeNull();
+    expect(getUserMedia).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: ruCamera.consent.review }));
+    expect(agreement().checked).toBe(false);
+    expect(startButton().disabled).toBe(true);
+    expect(getUserMedia).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -47,28 +92,29 @@ describe('camera lifecycle', () => {
     ['NotReadableError', /Камера отключена или занята/],
   ])('distinguishes %s and offers retry', async (name, message) => {
     getUserMedia.mockRejectedValue(new DOMException('test', name));
-    render(<CameraView />);
+    renderCamera();
     start();
     await screen.findByText(message);
-    expect(screen.getByRole('button', { name: 'Включить камеру' })).toBeTruthy();
+    expect(startButton().disabled).toBe(true);
   });
 
-  it('stops a stream that arrives after cancellation or unmount', async () => {
+  it.each(['cancel', 'unmount'])('stops a stream that arrives after %s', async action => {
     const tracks = [track()];
     let resolve!: (stream: MediaStream) => void;
     getUserMedia.mockReturnValue(new Promise<MediaStream>(done => { resolve = done; }));
-    const view = render(<CameraView />);
+    const view = renderCamera();
     start();
-    fireEvent.click(screen.getByRole('button', { name: 'Отменить запуск камеры' }));
-    view.unmount();
+    if (action === 'cancel') fireEvent.click(screen.getByRole('button', { name: 'Отменить запуск камеры' }));
+    else view.unmount();
     await act(async () => { resolve(media(tracks)); });
     expect(tracks[0].stop).toHaveBeenCalledTimes(1);
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
   });
 
   it('releases the other tracks when the camera disconnects', async () => {
     const tracks = [track(), track()];
     getUserMedia.mockResolvedValue(media(tracks));
-    render(<CameraView />);
+    renderCamera();
     start();
     await screen.findByRole('button', { name: 'Выключить камеру' });
     act(() => { tracks[0].onended?.(); });
@@ -78,7 +124,7 @@ describe('camera lifecycle', () => {
 
   it('does not request camera access in an insecure context', () => {
     vi.stubGlobal('isSecureContext', false);
-    render(<CameraView />);
+    renderCamera();
     start();
     expect(screen.getByText(/HTTPS или localhost/)).toBeTruthy();
     expect(getUserMedia).not.toHaveBeenCalled();
@@ -89,12 +135,12 @@ describe('camera lifecycle', () => {
     ['getUserMedia is absent', {}],
   ])('explains unsupported browsers when %s', (_description, devices) => {
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: devices });
-    render(<CameraView />);
+    renderCamera();
     start();
     expect(screen.getByText('Этот браузер не поддерживает доступ к камере.')).toBeTruthy();
     expect(getUserMedia).not.toHaveBeenCalled();
     expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Включить камеру' })).toBeTruthy();
+    expect(startButton().disabled).toBe(true);
   });
 
   it('releases all tracks after playback fails and allows a fresh successful start', async () => {
@@ -102,7 +148,7 @@ describe('camera lifecycle', () => {
     const nextTracks = [track()];
     getUserMedia.mockResolvedValueOnce(media(failedTracks)).mockResolvedValueOnce(media(nextTracks));
     vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(new Error('Playback failed'));
-    render(<CameraView />);
+    renderCamera();
     start();
     await screen.findByText('Не удалось включить камеру. Повторите попытку.');
     failedTracks.forEach(item => {
@@ -120,7 +166,7 @@ describe('camera lifecycle', () => {
 
   it('shows a retryable generic error for an unknown camera failure', async () => {
     getUserMedia.mockRejectedValueOnce(new Error('Unknown device failure')).mockResolvedValueOnce(media());
-    render(<CameraView />);
+    renderCamera();
     start();
     await screen.findByText('Не удалось включить камеру. Повторите попытку.');
     expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
@@ -133,7 +179,7 @@ describe('camera lifecycle', () => {
     const cancelledTracks = [track(), track()];
     let resolve!: (stream: MediaStream) => void;
     getUserMedia.mockReturnValueOnce(new Promise<MediaStream>(done => { resolve = done; }));
-    render(<CameraView />);
+    renderCamera();
     start();
     fireEvent.click(screen.getByRole('button', { name: 'Отменить запуск камеры' }));
     expect(screen.getByText('Камера выключена.')).toBeTruthy();
@@ -158,7 +204,7 @@ describe('camera lifecycle', () => {
     getUserMedia
       .mockReturnValueOnce(new Promise<MediaStream>(done => { resolveCancelled = done; }))
       .mockResolvedValueOnce(currentStream);
-    render(<CameraView />);
+    renderCamera();
     start();
     fireEvent.click(screen.getByRole('button', { name: 'Отменить запуск камеры' }));
     start();

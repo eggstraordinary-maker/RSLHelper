@@ -13,7 +13,7 @@
       "recognitionQuestion": "Is sign recognition available?",
       "recognitionAnswer": "The recognition service is currently unavailable. You can use the camera to check your own form. You mark your progress yourself.",
       "cameraQuestion": "Why won't my camera start?",
-      "cameraAnswer": "Open the app over HTTPS or on localhost. Check that your camera is connected, available, and allowed in your browser settings."
+      "cameraAnswer": "In a lesson or in Translator, check the consent box and select Turn on camera. If the camera does not start, check that it is connected and allowed in your browser settings. Use HTTPS or localhost."
     }
   },
   "privacy": {
@@ -31,7 +31,7 @@
     "camera": {
       "title": "Camera",
       "description": "You can see the camera preview only on your device. The app does not record or send it to the server. The app never requests microphone access for this preview.",
-      "controls": "Use the stop button to turn off your camera. Leaving the page also turns it off."
+      "controls": "The app asks for consent each time you start the camera. Use the stop button to turn it off. Leaving the page also turns it off."
     }
   }
 }
