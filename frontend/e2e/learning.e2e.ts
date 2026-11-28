@@ -89,9 +89,11 @@ test('translator drops the camera stream on navigation and asks for consent agai
   const camera = page.getByLabel('Camera preview');
   await expect(camera).toBeVisible();
   const track = await camera.evaluateHandle((element: HTMLVideoElement) => (element.srcObject as MediaStream).getVideoTracks()[0]);
+  expect(await track.evaluate(value => value.readyState)).toBe('live');
   await page.getByRole('link', { name: 'Help', exact: true }).click();
   await expect(page).toHaveURL('/help');
-  expect(await track.evaluate(value => value.readyState)).toBe('ended');
+  // The URL can change before React cleans up the previous route.
+  await expect.poll(() => track.evaluate(value => value.readyState)).toBe('ended');
   await track.dispose();
   await page.goBack();
   await expect(page).toHaveURL('/translator');
