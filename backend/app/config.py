@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     # App
     debug: bool = False
     recognition_endpoint_url: str | None = None
+    audit_retention_days: int = Field(default=30, ge=1, le=365)
 
     # MP4 upload validation. Request overhead includes multipart headers/fields.
     # DR-01 uses decimal MB: 100 MB = 100,000,000 bytes. Deployments may tighten it.

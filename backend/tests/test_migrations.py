@@ -177,6 +177,40 @@ def test_learning_placement_constraint_and_downgrade_guard(migration_url, monkey
         engine.dispose()
 
 
+def test_admin_audit_upgrade_constraints_and_downgrade_guard(migration_url, monkeypatch):
+    _upgrade(migration_url, "0009_learning_sections")
+    _upgrade(migration_url)
+    engine = create_engine(migration_url)
+    try:
+        with pytest.raises(IntegrityError), engine.begin() as connection:
+            connection.execute(text(
+                "INSERT INTO admin_audit_events (action, entity_type, entity_version, details) "
+                "VALUES ('catalog.created', 'catalog_gesture', 0, '{}')"
+            ))
+        with pytest.raises(IntegrityError), engine.begin() as connection:
+            connection.execute(text(
+                "INSERT INTO admin_audit_events (action, entity_type, details) "
+                "VALUES ('catalog.created', 'unknown_domain', '{}')"
+            ))
+        monkeypatch.setenv("DATABASE_URL", migration_url)
+        command.downgrade(Config(str(ALEMBIC_INI)), "0009_learning_sections")
+        _upgrade(migration_url)
+        with Session(engine) as db:
+            db.add(models.AdminAuditEvent(
+                action="admin.role_bootstrapped",
+                entity_type="account",
+                entity_id="42",
+                details={"role": "admin"},
+            ))
+            db.commit()
+        with pytest.raises(RuntimeError, match="Cannot remove admin audit events"):
+            command.downgrade(Config(str(ALEMBIC_INI)), "0009_learning_sections")
+        with Session(engine) as db:
+            assert db.scalar(select(models.AdminAuditEvent.action)) == "admin.role_bootstrapped"
+    finally:
+        engine.dispose()
+
+
 def test_attempt_receipts_prevent_lossy_downgrade(migration_url):
     _upgrade(migration_url)
     engine = create_engine(migration_url)

@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app import auth, models, schemas
 from app.config import settings
+from app.modules.audit import public as audit_log
 from app.modules.learning import public as learning
 
 from . import repository as repo
@@ -90,6 +91,14 @@ async def bootstrap_admin(db: AsyncSession, user_id: int, *, dry_run: bool = Tru
         else:
             if change_required:
                 await repo.set_role(db, user, models.UserRole.ADMIN.value)
+                await audit_log.record_event(
+                    db,
+                    action="admin.role_bootstrapped",
+                    entity_type="account",
+                    entity_id=str(user.id),
+                    actor_id=None,
+                    details={"role": models.UserRole.ADMIN.value},
+                )
             await db.commit()
         return result
     except BaseException:
@@ -216,8 +225,17 @@ async def delete_account(db: AsyncSession, user_id: int, *, password: str | None
         if admin_id is None and (password is None or not await run_in_threadpool(auth.verify_password, password, user.hashed_password)):
             raise IncorrectPasswordError("Incorrect password")
         await learning.remove_user_data(db, user.id)
+        await audit_log.clear_actor(db, user.id)
         await repo.delete_credentials(db, user)
         await repo.delete_user(db, user)
+        if admin_id is not None:
+            await audit_log.record_event(
+                db,
+                action="admin.user_deleted",
+                entity_type="account",
+                entity_id=str(user.id),
+                actor_id=admin_id,
+            )
         await db.commit()
     except BaseException:
         await db.rollback()

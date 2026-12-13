@@ -17,6 +17,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Получить события административного журнала
+         * @description Возвращает зафиксированные события администрирования и каталога в порядке убывания времени.
+         */
+        get: operations["list_audit_events_admin_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Выгрузить обезличенную диагностику журнала
+         * @description Возвращает события журнала с HMAC-псевдонимами вместо идентификаторов пользователей и без секретов.
+         */
+        get: operations["export_diagnostics_admin_audit_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/catalog": {
         parameters: {
             query?: never;
@@ -684,6 +724,132 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnonymizedAuditEventResponse */
+        AnonymizedAuditEventResponse: {
+            /**
+             * Action
+             * @description Static administrative or catalog action name
+             * @enum {string}
+             */
+            action: "catalog.created" | "catalog.edited" | "catalog.video_replaced" | "catalog.approved" | "catalog.changes_requested" | "catalog.published" | "catalog.unpublished" | "catalog.archived" | "catalog.restored" | "catalog.consent_withdrawn" | "admin.user_deleted" | "admin.role_bootstrapped";
+            /**
+             * Actor Ref
+             * @description Pseudonymous HMAC actor reference without user IDs or PII
+             */
+            actor_ref: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             * @description UTC timestamp of the committed event
+             */
+            created_at: string;
+            /**
+             * Details
+             * @description Sanitized non-personal technical attributes
+             */
+            details: {
+                [key: string]: string | number | boolean | null;
+            };
+            /**
+             * Entity Ref
+             * @description Pseudonymous HMAC reference for accounts or non-personal gesture UUID for catalog events
+             */
+            entity_ref: string | null;
+            /**
+             * Entity Type
+             * @description Target entity domain
+             * @enum {string}
+             */
+            entity_type: "account" | "catalog_gesture";
+            /**
+             * Entity Version
+             * @description Target entity revision number, when applicable
+             */
+            entity_version: number | null;
+            /**
+             * Id
+             * @description Monotonic audit event ID
+             */
+            id: number;
+            /**
+             * Request Id
+             * @description Correlated X-Request-ID value, when available
+             */
+            request_id: string | null;
+        };
+        /** AuditEventListResponse */
+        AuditEventListResponse: {
+            /** Items */
+            items: components["schemas"]["AuditEventResponse"][];
+            /**
+             * Limit
+             * @description Maximum items returned on this page
+             */
+            limit: number;
+            /**
+             * Offset
+             * @description Pagination offset in records
+             */
+            offset: number;
+            /**
+             * Total
+             * @description Total matching audit events
+             */
+            total: number;
+        };
+        /** AuditEventResponse */
+        AuditEventResponse: {
+            /**
+             * Action
+             * @description Static administrative or catalog action name
+             * @enum {string}
+             */
+            action: "catalog.created" | "catalog.edited" | "catalog.video_replaced" | "catalog.approved" | "catalog.changes_requested" | "catalog.published" | "catalog.unpublished" | "catalog.archived" | "catalog.restored" | "catalog.consent_withdrawn" | "admin.user_deleted" | "admin.role_bootstrapped";
+            /**
+             * Actor Id
+             * @description Internal administrator user ID, or null if cleared/operator CLI
+             */
+            actor_id: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             * @description UTC timestamp of the committed event
+             */
+            created_at: string;
+            /**
+             * Details
+             * @description Non-personal technical attributes without credentials
+             */
+            details: {
+                [key: string]: string | number | boolean | null;
+            };
+            /**
+             * Entity Id
+             * @description Target entity identifier (gesture UUID or account ID)
+             */
+            entity_id: string | null;
+            /**
+             * Entity Type
+             * @description Target entity domain
+             * @enum {string}
+             */
+            entity_type: "account" | "catalog_gesture";
+            /**
+             * Entity Version
+             * @description Target entity revision number, when applicable
+             */
+            entity_version: number | null;
+            /**
+             * Id
+             * @description Monotonic audit event ID
+             */
+            id: number;
+            /**
+             * Request Id
+             * @description Correlated X-Request-ID value, when available
+             */
+            request_id: string | null;
+        };
         /** Body_login_auth_login_post */
         Body_login_auth_login_post: {
             /** Client Id */
@@ -909,6 +1075,43 @@ export interface components {
         DeleteAccountRequest: {
             /** Password */
             password: string;
+        };
+        /** DiagnosticsExportResponse */
+        DiagnosticsExportResponse: {
+            /**
+             * Exported At
+             * Format: date-time
+             * @description UTC timestamp when the export was generated
+             */
+            exported_at: string;
+            /** Items */
+            items: components["schemas"]["AnonymizedAuditEventResponse"][];
+            /**
+             * Limit
+             * @description Maximum items included in this export page
+             */
+            limit: number;
+            /**
+             * Offset
+             * @description Pagination offset in records
+             */
+            offset: number;
+            /**
+             * Retention Days
+             * @description Configured diagnostics retention period in days
+             */
+            retention_days: number;
+            /**
+             * Schema Version
+             * @description Diagnostics export format version
+             * @constant
+             */
+            schema_version: "1.0";
+            /**
+             * Total
+             * @description Total matching events
+             */
+            total: number;
         };
         /** EmailVerificationRequest */
         EmailVerificationRequest: {
@@ -1255,6 +1458,104 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+        };
+    };
+    list_audit_events_admin_audit_get: {
+        parameters: {
+            query?: {
+                action?: ("catalog.created" | "catalog.edited" | "catalog.video_replaced" | "catalog.approved" | "catalog.changes_requested" | "catalog.published" | "catalog.unpublished" | "catalog.archived" | "catalog.restored" | "catalog.consent_withdrawn" | "admin.user_deleted" | "admin.role_bootstrapped") | null;
+                entity_type?: ("account" | "catalog_gesture") | null;
+                entity_id?: string | null;
+                actor_id?: number | null;
+                from_at?: string | null;
+                to_at?: string | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventListResponse"];
+                };
+            };
+            /** @description Требуется вход */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Требуется роль администратора */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Недопустимые параметры фильтрации */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    export_diagnostics_admin_audit_export_get: {
+        parameters: {
+            query?: {
+                action?: ("catalog.created" | "catalog.edited" | "catalog.video_replaced" | "catalog.approved" | "catalog.changes_requested" | "catalog.published" | "catalog.unpublished" | "catalog.archived" | "catalog.restored" | "catalog.consent_withdrawn" | "admin.user_deleted" | "admin.role_bootstrapped") | null;
+                entity_type?: ("account" | "catalog_gesture") | null;
+                from_at?: string | null;
+                to_at?: string | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagnosticsExportResponse"];
+                };
+            };
+            /** @description Требуется вход */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Требуется роль администратора */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Недопустимые параметры фильтрации */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
