@@ -8,7 +8,8 @@ from uuid import uuid4
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import CatalogRevision
+from app.models import CatalogGesture, CatalogRevision
+from app.modules.audit import public as audit_log
 from . import repository as repo
 from .dto import CatalogAction, DraftFields, GestureRecord, LessonRecord, ReviewStatus, UploadedVideo
 from .errors import CatalogConflictError, MediaNotFoundError, MediaUnavailableError
@@ -61,8 +62,54 @@ async def preview_object(db: AsyncSession, gesture_id: str, version: int) -> str
     return media.object_name
 
 
+CATALOG_AUDIT_ACTIONS: dict[str, audit_log.AuditAction] = {
+    "created": "catalog.created",
+    "edited": "catalog.edited",
+    "video_replaced": "catalog.video_replaced",
+    "approve": "catalog.approved",
+    "request_changes": "catalog.changes_requested",
+    "publish": "catalog.published",
+    "unpublish": "catalog.unpublished",
+    "archive": "catalog.archived",
+    "restore": "catalog.restored",
+    "withdraw_consent": "catalog.consent_withdrawn",
+}
+
+
+async def _record_catalog_audit(
+    db: AsyncSession,
+    gesture: CatalogGesture,
+    revision: CatalogRevision,
+    *,
+    action: str,
+    actor_id: int,
+    media_version: int | None = None,
+    via: str | None = None,
+) -> None:
+    details: dict[str, str | int | bool | None] = {
+        "review_status": revision.review_status,
+        "learning_section": revision.learning_section,
+        "alphabet_letter": revision.alphabet_letter,
+        "published_version": gesture.published_version,
+        "archived": gesture.archived,
+    }
+    if media_version is not None:
+        details["media_version"] = media_version
+    if via is not None:
+        details["via"] = via
+    await audit_log.record_event(
+        db,
+        action=CATALOG_AUDIT_ACTIONS[action],
+        entity_type="catalog_gesture",
+        entity_id=gesture.id,
+        entity_version=revision.version,
+        actor_id=actor_id,
+        details=details,
+    )
+
+
 async def _create(db: AsyncSession, gesture_id: str, fields: DraftFields, author_id: int,
-                  uploaded: UploadedVideo | None = None):
+                  uploaded: UploadedVideo | None = None, *, via: str | None = None):
     if fields.learning_section is None:
         fields = replace(fields, learning_section="basic")
     lesson = await repo.add_lesson(db, lesson_id=str(uuid4()), title=fields.title)
@@ -72,6 +119,7 @@ async def _create(db: AsyncSession, gesture_id: str, fields: DraftFields, author
         raise CatalogConflictError("gesture_exists", "A draft with this ID already exists.") from None
     media = await repo.add_video(db, gesture.id, str(uuid4()), uploaded) if uploaded else None
     revision = await repo.append_revision(db, gesture, fields, media, action="created", author_id=author_id)
+    await _record_catalog_audit(db, gesture, revision, action="created", actor_id=author_id, via=via)
     return lesson.id, repo.gesture_record(gesture, revision, media)
 
 
@@ -87,7 +135,7 @@ async def upload_lesson(db: AsyncSession, source: BinaryIO, filename: str | None
     async with video_upload(db, source, filename, content_type) as uploaded:
         title = (description.strip() or uploaded.filename)[:200]
         lesson_pk, record = await _create(
-            db, str(uuid4()), DraftFields(title, description), author_id, uploaded,
+            db, str(uuid4()), DraftFields(title, description), author_id, uploaded, via="legacy_upload",
         )
         result = LessonRecord(
             lesson_pk, record.lesson_id, uploaded.filename, description, uploaded.object_name, False,
@@ -109,6 +157,7 @@ async def edit_gesture(db: AsyncSession, gesture_id: str, expected_version: int,
             )
         state.gesture.version += 1
         revision = await repo.append_revision(db, state.gesture, fields, state.media, action="edited", author_id=author_id)
+        await _record_catalog_audit(db, state.gesture, revision, action="edited", actor_id=author_id)
         result = repo.gesture_record(state.gesture, revision, state.media)
     return result
 
@@ -138,6 +187,7 @@ async def replace_video(db: AsyncSession, gesture_id: str, expected_version: int
         revision = await repo.append_revision(
             db, state.gesture, fields, media, action="video_replaced", author_id=author_id,
         )
+        await _record_catalog_audit(db, state.gesture, revision, action="video_replaced", actor_id=author_id)
         result = repo.gesture_record(state.gesture, revision, media)
     return result
 
@@ -225,6 +275,10 @@ async def transition(db: AsyncSession, gesture_id: str, expected_version: int, a
         revision = await repo.append_revision(
             db, gesture, fields, media, action=action, author_id=author_id,
             review_status=review_status, review_note=note,
+        )
+        await _record_catalog_audit(
+            db, gesture, revision, action=action, actor_id=author_id,
+            media_version=media_version if action == "withdraw_consent" else None,
         )
         result = repo.gesture_record(gesture, revision, media)
     return result

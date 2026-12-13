@@ -47,12 +47,15 @@ async def test_service_changes_only_eligible_role(monkeypatch, role, dry_run):
     user = SimpleNamespace(id=19, role=role, is_active=True, is_verified=True)
     load = AsyncMock(return_value=user)
     write = AsyncMock()
+    record_audit = AsyncMock()
     monkeypatch.setattr(service.repo, "user_by_id", load)
     monkeypatch.setattr(service.repo, "set_role", write)
+    monkeypatch.setattr(service.audit_log, "record_event", record_audit)
     result = await service.bootstrap_admin(db, 19, dry_run=dry_run)
     assert result == AdminBootstrapResult(19, "admin", role != "admin", dry_run)
     load.assert_awaited_once_with(db, 19, lock=True)
     assert write.await_count == int(not dry_run and role == "user")
+    assert record_audit.await_count == int(not dry_run and role == "user")
     assert db.commit.await_count == int(not dry_run)
     assert db.rollback.await_count == int(dry_run)
 
@@ -77,6 +80,7 @@ async def test_commit_failure_rolls_back(monkeypatch):
     monkeypatch.setattr(service.repo, "user_by_id", AsyncMock(return_value=SimpleNamespace(
         id=19, role="user", is_active=True, is_verified=True)))
     monkeypatch.setattr(service.repo, "set_role", AsyncMock())
+    monkeypatch.setattr(service.audit_log, "record_event", AsyncMock())
     with pytest.raises(RuntimeError):
         await service.bootstrap_admin(db, 19, dry_run=False)
     db.rollback.assert_awaited_once()

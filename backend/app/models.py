@@ -6,7 +6,7 @@ import uuid
 
 from sqlalchemy import (
     Boolean, CheckConstraint, Column, DateTime, ForeignKey, ForeignKeyConstraint,
-    Integer, JSON, String, Text, UniqueConstraint, false, true,
+    Index, Integer, JSON, String, Text, UniqueConstraint, false, true,
 )
 from sqlalchemy.sql import func
 
@@ -229,3 +229,32 @@ class AuthRateBucket(Base):
     key_digest = Column(String(64), primary_key=True)
     admissions = Column(JSON, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class AdminAuditEvent(Base):
+    """Persistent administrative audit trail and anonymized diagnostics source."""
+
+    __tablename__ = "admin_audit_events"
+    __table_args__ = (
+        CheckConstraint(
+            "entity_version IS NULL OR entity_version > 0",
+            name="ck_admin_audit_entity_version",
+        ),
+        CheckConstraint(
+            "entity_type IN ('account', 'catalog_gesture')",
+            name="ck_admin_audit_entity_type",
+        ),
+        CheckConstraint("action <> ''", name="ck_admin_audit_action_nonempty"),
+        Index("ix_admin_audit_events_created_id", "created_at", "id"),
+        Index("ix_admin_audit_events_entity", "entity_type", "entity_id"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    action = Column(String(64), nullable=False, index=True)
+    entity_type = Column(String(32), nullable=False)
+    entity_id = Column(String(64), nullable=True)
+    entity_version = Column(Integer, nullable=True)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    request_id = Column(String(64), nullable=True)
+    details = Column(JSON, nullable=False)

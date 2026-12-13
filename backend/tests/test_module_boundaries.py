@@ -6,14 +6,14 @@ from pathlib import Path
 import pytest
 
 APP = Path(__file__).parents[1] / "app"
-MODULES = {"accounts", "catalog", "learning"}
+MODULES = {"accounts", "audit", "catalog", "learning"}
 
 
 def syntax(path):
     return ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
 
 
-@pytest.mark.parametrize("name", ["auth", "users", "admin", "progress", "learning"])
+@pytest.mark.parametrize("name", ["auth", "users", "admin", "admin_audit", "progress", "learning"])
 def test_migrated_routers_have_no_sql_or_orm_queries(name):
     tree = syntax(APP / "routers" / f"{name}.py")
     for node in ast.walk(tree):
