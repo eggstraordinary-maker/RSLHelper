@@ -52,7 +52,12 @@ try {
     if (-not $env:PLAYWRIGHT_BROWSERS_PATH) { $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $taskArtifacts 'browsers' }
     Set-Location -LiteralPath (Join-Path $taskRepo 'frontend')
     if ($BrowserImage) {
-        docker run --rm --network host --ipc=host --env RSL_E2E_PASSWORD --env RSL_E2E_MAILPIT_URL --env PLAYWRIGHT_CONSOLE_USER --env PLAYWRIGHT_CONSOLE_PASSWORD --env CI --env PLAYWRIGHT_BROWSERS_PATH=/ms-playwright --volume "${taskRepo}:/workspace" --workdir /workspace/frontend $BrowserImage npx playwright test @TestFiles
+        docker run --rm --network host --ipc=host `
+            --env RSL_E2E_PASSWORD --env RSL_E2E_MAILPIT_URL --env RSL_E2E_RECOGNITION_DEMO `
+            --env PLAYWRIGHT_CONSOLE_USER --env PLAYWRIGHT_CONSOLE_PASSWORD --env CI `
+            --env PLAYWRIGHT_BROWSERS_PATH=/ms-playwright `
+            --volume "${taskRepo}:/workspace" --workdir /workspace/frontend `
+            $BrowserImage npx playwright test @TestFiles
     } else {
         npx playwright test @TestFiles
     }
