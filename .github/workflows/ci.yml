@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+env:
+  PLAYWRIGHT_CI_IMAGE: mcr.microsoft.com/playwright:v1.65.0-noble
+
 jobs:
   backend:
     runs-on: ubuntu-24.04
@@ -25,6 +28,8 @@ jobs:
           docker compose -p rslhelper-deployment-ci exec -T backend python -m scripts.storage_smoke
           python3 scripts/console_smoke.py
           docker compose -p rslhelper-deployment-ci exec -T frontend npm run build
+      - name: Verify that the default API disables recognition demo tickets
+        run: test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/recognition/demo/tickets)" = 404
       - name: Clean deployment smoke resources
         if: always()
         run: docker compose -p rslhelper-deployment-ci down --volumes
@@ -152,7 +157,7 @@ jobs:
       PLAYWRIGHT_CONSOLE_USER: ciadmin
       PLAYWRIGHT_CONSOLE_PASSWORD: ci-console-test-password
       PLAYWRIGHT_NO_COPY_PROMPT: '1'
-      PLAYWRIGHT_CI_IMAGE: mcr.microsoft.com/playwright:v1.65.0-noble
+      RSL_E2E_RECOGNITION_DEMO: '0'
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.1.0
@@ -191,6 +196,57 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: browser-e2e-summary
+          path: .local-test-artifacts/browser-e2e-summary.json
+          include-hidden-files: true
+          if-no-files-found: warn
+
+  recognition-demo-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install browser test image
+        timeout-minutes: 8
+        working-directory: frontend
+        run: |
+          npm ci
+          docker pull "$PLAYWRIGHT_CI_IMAGE"
+      - name: Start isolated recognition demo stack
+        run: |
+          RECOGNITION_DEMO_KEY="$(openssl rand -hex 32)"
+          export RECOGNITION_DEMO_KEY
+          docker compose -p rslhelper-recognition-ci -f docker-compose.test.yml -f docker-compose.recognition-dev.yml --profile e2e up -d --build --wait
+      - name: Prepare a synthetic H264 clip
+        run: |
+          mkdir -p .local-test-artifacts
+          docker compose -p rslhelper-recognition-ci -f docker-compose.test.yml --profile e2e exec -T e2e-backend ffmpeg -v error -y -f lavfi -i color=c=blue:s=160x90:d=1.2 -c:v libx264 -pix_fmt yuv420p /tmp/browser-fixture.mp4
+          docker compose -p rslhelper-recognition-ci -f docker-compose.test.yml --profile e2e cp e2e-backend:/tmp/browser-fixture.mp4 .local-test-artifacts/recognition-ci-fixture.mp4
+      - name: Verify opt-in frame streaming and socket cleanup
+        shell: pwsh
+        env:
+          RSL_E2E_RECOGNITION_DEMO: '1'
+        run: >-
+          ./scripts/run_e2e.ps1 -VideoPath ./.local-test-artifacts/recognition-ci-fixture.mp4
+          -ComposeProject rslhelper-recognition-ci -ComposeFile docker-compose.test.yml -Profile e2e
+          -BackendService e2e-backend -MailpitUrl http://localhost:18025
+          -BrowserImage $env:PLAYWRIGHT_CI_IMAGE -TestFiles recognition-demo.e2e.ts
+      - name: Remove isolated recognition resources
+        if: always()
+        run: docker compose -p rslhelper-recognition-ci -f docker-compose.test.yml --profile e2e down --volumes --remove-orphans
+      - name: Publish noncredential recognition test summary
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: recognition-demo-e2e-summary
           path: .local-test-artifacts/browser-e2e-summary.json
           include-hidden-files: true
           if-no-files-found: warn
