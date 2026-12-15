@@ -1,0 +1,29 @@
+# Use together with docker-compose.test.yml and --profile e2e.
+services:
+  e2e-backend:
+    environment:
+      RECOGNITION_DEMO_ENABLED: "true"
+      RECOGNITION_DEMO_KEY: "${RECOGNITION_DEMO_KEY:?Generate a local demo key first}"
+  e2e-frontend:
+    environment:
+      VITE_RECOGNITION_DEMO: "true"
+      VITE_RECOGNITION_URL: ws://localhost:8081/recognize
+    depends_on:
+      recognition-demo:
+        condition: service_healthy
+  recognition-demo:
+    build: ./recognition/demo
+    environment:
+      RSL_RECOGNITION_MODE: demo
+      RECOGNITION_DEMO_KEY: "${RECOGNITION_DEMO_KEY:?Generate a local demo key first}"
+      RECOGNITION_DEMO_BACKEND_URL: http://e2e-backend:8000
+    ports: ["127.0.0.1:8081:8081"]
+    depends_on:
+      e2e-backend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/ready', timeout=2)"]
+      interval: 2s
+      timeout: 4s
+      retries: 20
+    profiles: [e2e]

@@ -11,6 +11,7 @@ export type LearningSection = keyof LearningSections;
 export type UserUpdateRequest = Schemas['UserUpdate'];
 export type UserProgress = Schemas['UserProgress'];
 export type RecognitionStatus = Schemas['ProviderStatus'];
+export type RecognitionDemoTicket = Schemas['DemoTicketResponse'];
 export type CatalogGesture = Schemas['CatalogGestureResponse'];
 export type CatalogRevision = Schemas['CatalogRevisionResponse'];
 export type CatalogCreate = Schemas['CatalogCreate'];

@@ -4,6 +4,7 @@ import type {
   MessageResponse,
   ProgressStats,
   RegisterResponse,
+  RecognitionDemoTicket,
   RecognitionStatus,
   User,
   UserProgress,
@@ -122,6 +123,10 @@ export const learningApi = {
 export const recognitionApi = {
   async status(): Promise<RecognitionStatus> {
     const { data } = await publicApiClient.get<RecognitionStatus>('/recognition/status');
+    return data;
+  },
+  async demoTicket(signal: AbortSignal): Promise<RecognitionDemoTicket> {
+    const { data } = await apiClient.post<RecognitionDemoTicket>('/recognition/demo/tickets', null, { signal });
     return data;
   },
 };

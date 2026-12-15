@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { RecognitionDemo } from '../features/recognition';
+import { getRecognitionDemoEndpoint } from '../services/recognitionConfig';
 import RecognitionAvailability from './RecognitionAvailability';
 
 type CameraState = 'idle' | 'starting' | 'active' | 'denied' | 'missing' | 'disconnected' | 'unsupported' | 'insecure' | 'error';
@@ -20,6 +22,8 @@ export default function CameraView() {
   const [consent, setConsent] = useState<Consent>('pending');
   const inUse = state === 'active' || state === 'starting';
   const showConditions = !inUse && consent !== 'declined';
+  const demoEndpoint = state === 'active' ? getRecognitionDemoEndpoint() : null;
+  const statusKey = consent === 'declined' ? 'declined' : demoEndpoint ? 'activeDemo' : state;
 
   const release = () => {
     if (stream.current) {
@@ -104,7 +108,7 @@ export default function CameraView() {
     <RecognitionAvailability />
     <video ref={video} hidden={state !== 'active'} autoPlay playsInline muted aria-label={t('preview')}
       className="w-full max-w-md rounded-lg border" />
-    <p ref={status} tabIndex={-1} role="status">{t(`status.${consent === 'declined' ? 'declined' : state}`)}</p>
+    <p ref={status} tabIndex={-1} role="status">{t(`status.${statusKey}`)}</p>
     {showConditions && <fieldset className="min-w-0 space-y-3 rounded-md border p-3" aria-describedby={conditionsId}>
       <legend className="font-medium">{t('consent.title')}</legend>
       <div id={conditionsId} className="space-y-2 text-sm text-gray-700">
@@ -132,5 +136,6 @@ export default function CameraView() {
         status.current?.focus();
       }}>{t(consent === 'declined' ? 'consent.review' : 'consent.decline')}</button>}
     </div>
+    {demoEndpoint && <RecognitionDemo endpoint={demoEndpoint} video={video} />}
   </section>;
 }

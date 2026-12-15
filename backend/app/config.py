@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from urllib.parse import urlsplit
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     # App
     debug: bool = False
     recognition_endpoint_url: str | None = None
+    recognition_demo_enabled: bool = False
+    recognition_demo_key: SecretStr = SecretStr("")
     audit_retention_days: int = Field(default=30, ge=1, le=365)
 
     # MP4 upload validation. Request overhead includes multipart headers/fields.
