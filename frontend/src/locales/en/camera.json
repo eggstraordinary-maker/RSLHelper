@@ -4,6 +4,17 @@
   "start": "Turn on camera",
   "cancelStart": "Cancel camera startup",
   "stop": "Turn off camera",
+  "demo": {
+    "title": "Frame transport test",
+    "description": "A service on this device receives camera frames and returns a test result. Frames are processed in memory. The result verifies the connection.",
+    "agree": "Allow sending frames to the local test service",
+    "start": "Start test stream",
+    "stop": "Stop test stream",
+    "connecting": "Connecting to the test service…",
+    "waiting": "Waiting for a frame response…",
+    "result": "Test result received for frame {{sequence}}.",
+    "error": "The test stream ended with an error. Check that the local service is running and try again."
+  },
   "consent": {
     "title": "Before turning on the camera",
     "scope": "Consent applies to this camera session only.",
@@ -17,6 +28,7 @@
     "declined": "You can continue without the camera.",
     "starting": "Starting the camera…",
     "active": "The camera is on for practice. Video stays on this device.",
+    "activeDemo": "The camera is on. Frame streaming starts separately.",
     "denied": "Camera access is blocked. Allow access in your browser settings and try again.",
     "missing": "No camera was found. Connect a camera and try again.",
     "disconnected": "The camera is disconnected or in use. Check the connection and other apps.",

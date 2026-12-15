@@ -1,0 +1,1 @@
+export { RecognitionDemo } from './RecognitionDemo';

@@ -565,6 +565,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recognition/demo/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a one-use ticket for the enabled local recognition demo */
+        post: operations["issue_demo_ticket_recognition_demo_tickets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recognition/status": {
         parameters: {
             query?: never;
@@ -1075,6 +1092,18 @@ export interface components {
         DeleteAccountRequest: {
             /** Password */
             password: string;
+        };
+        /** DemoTicketResponse */
+        DemoTicketResponse: {
+            /** Expires In */
+            expires_in: number;
+            /**
+             * Protocol Version
+             * @constant
+             */
+            protocol_version: "demo-1";
+            /** Ticket */
+            ticket: string;
         };
         /** DiagnosticsExportResponse */
         DiagnosticsExportResponse: {
@@ -2813,6 +2842,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProgressStats"];
+                };
+            };
+        };
+    };
+    issue_demo_ticket_recognition_demo_tickets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoTicketResponse"];
                 };
             };
         };
