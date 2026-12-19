@@ -1,0 +1,41 @@
+# Isolated ML test stand. Use with docker-compose.test.yml and --profile e2e.
+services:
+  e2e-backend:
+    environment:
+      RECOGNITION_DEMO_ENABLED: "true"
+      RECOGNITION_DEMO_KEY: "${RECOGNITION_DEMO_KEY:?Generate a temporary key}"
+  recognition-mvit:
+    profiles: [e2e]
+    build:
+      context: ./recognition
+      dockerfile: Dockerfile.mvit
+    environment:
+      RSL_RECOGNITION_MODE: mvit-dev
+      RECOGNITION_DEMO_KEY: "${RECOGNITION_DEMO_KEY:?Generate a temporary key}"
+      RECOGNITION_DEMO_BACKEND_URL: http://e2e-backend:8000
+      RSL_MVIT_THRESHOLD: "${RSL_MVIT_THRESHOLD:?Set an experimental probability threshold}"
+    volumes:
+      - type: bind
+        source: "${RSL_MVIT_FILE:?Set the local MViT32-2 file path}"
+        target: /model/mvit.onnx
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${RSL_MVIT_LABELS:?Set the local Slovo constants file path}"
+        target: /model/classes.txt
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:8082:8081"]
+    depends_on:
+      e2e-backend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/ready', timeout=2)"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
