@@ -200,6 +200,28 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
+  recognition-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Build the CPU recognition image without model weights
+        run: docker build -f recognition/Dockerfile.mvit -t rslhelper-recognition:ci recognition
+      - name: Check dependencies, data splits, preprocessing and WebSocket lifecycle
+        # The golden ONNX clip and the live Slovo test require local assets.
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp:size=32m \
+            -v "$PWD/recognition/tests:/service/recognition/tests:ro" \
+            -v "$PWD/recognition/evaluate.py:/service/recognition/evaluate.py:ro" \
+            -v "$PWD/recognition/demo/test_app.py:/service/recognition/demo/test_app.py:ro" \
+            rslhelper-recognition:ci sh -ec '
+              python -B -m pip --no-cache-dir check
+              python -B -m unittest discover -s recognition/tests -v
+              python -B -m unittest discover -s recognition/demo -v
+            '
+
   recognition-demo-e2e:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
