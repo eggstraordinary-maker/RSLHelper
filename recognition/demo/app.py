@@ -1,4 +1,4 @@
-"""Loopback development service for testing the frame transport."""
+"""Authenticated loopback transport shared by the demo and the local model."""
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -6,7 +6,7 @@ from io import BytesIO
 import os
 import re
 from time import monotonic
-from typing import Literal
+from typing import AsyncIterator, Literal, Protocol
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -29,21 +29,32 @@ ALLOWED_ORIGINS = {"http://localhost:5173", "http://127.0.0.1:5173"}
 class AuthMessage(BaseModel):
     model_config = ConfigDict(extra="forbid")
     type: Literal["auth"]
-    protocol_version: Literal["demo-1"]
+    protocol_version: str
     ticket: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
 
 
-def decode_frame(data: bytes) -> bool:
+class FrameEngine(Protocol):
+    protocol: str
+
+    @property
+    def ready(self) -> bool: ...
+
+    async def start(self) -> None: ...
+
+    async def stream(self, websocket: WebSocket, session_id: str,
+                     images: AsyncIterator[Image.Image]) -> None: ...
+
+
+def decode_frame(data: bytes) -> Image.Image | None:
     if not data.startswith(b"\xff\xd8") or not data.endswith(b"\xff\xd9"):
-        return False
+        return None
     try:
         with Image.open(BytesIO(data), formats=["JPEG"]) as image:
             if not (1 <= image.width <= MAX_FRAME_WIDTH and 1 <= image.height <= MAX_FRAME_HEIGHT):
-                return False
-            image.load()
+                return None
+            return image.convert("RGB")
     except (OSError, ValueError, Image.DecompressionBombError):
-        return False
-    return True
+        return None
 
 
 async def receive(websocket: WebSocket) -> dict:
@@ -69,9 +80,8 @@ async def redeem_ticket(
     return subject if isinstance(subject, str) and re.fullmatch(r"[a-f0-9]{64}", subject) else None
 
 
-async def stream_frames(websocket: WebSocket, session_id: str) -> None:
+async def validated_images(websocket: WebSocket) -> AsyncIterator[Image.Image]:
     last_frame = -float("inf")
-    sequence = 0
     while True:
         message = await asyncio.wait_for(receive(websocket), IDLE_TIMEOUT_SECONDS)
         frame = message.get("bytes")
@@ -86,9 +96,20 @@ async def stream_frames(websocket: WebSocket, session_id: str) -> None:
             await websocket.close(1008, "frame_rate")
             return
         last_frame = now
-        if not await asyncio.to_thread(decode_frame, frame):
+        image = await asyncio.to_thread(decode_frame, frame)
+        del message, frame
+        if image is None:
             await websocket.close(1003, "invalid_jpeg")
             return
+        try:
+            yield image
+        finally:
+            image.close()
+
+
+async def stream_frames(websocket: WebSocket, session_id: str) -> None:
+    sequence = 0
+    async for _ in validated_images(websocket):
         sequence += 1
         await websocket.send_json({
             "type": "result", "protocol_version": PROTOCOL, "session_id": session_id,
@@ -96,13 +117,21 @@ async def stream_frames(websocket: WebSocket, session_id: str) -> None:
         })
 
 
-def create_app(mode: str, key: str, backend_url: str) -> FastAPI:
-    enabled = mode == "demo" and len(key) >= 32 and bool(backend_url)
+def create_app(mode: str, key: str, backend_url: str, *, engine: FrameEngine | None = None) -> FastAPI:
+    expected_mode = "demo" if engine is None else "mvit-dev"
+    protocol = PROTOCOL if engine is None else engine.protocol
+    enabled = mode == expected_mode and len(key) >= 32 and bool(backend_url)
+
+    def available():
+        return enabled and (engine is None or engine.ready)
+
     active_subjects: set[str] = set()
     connections = 0
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if enabled and engine is not None:
+            await engine.start()
         async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
             app.state.client = client
             yield
@@ -111,14 +140,14 @@ def create_app(mode: str, key: str, backend_url: str) -> FastAPI:
 
     @app.get("/ready")
     async def ready():
-        if not enabled:
-            raise HTTPException(503, "Recognition demo unavailable")
-        return {"mode": "demo", "protocol_version": PROTOCOL}
+        if not available():
+            raise HTTPException(503, "Recognition unavailable")
+        return {"mode": mode, "protocol_version": protocol}
 
     @app.websocket("/recognize")
     async def recognize(websocket: WebSocket):
         nonlocal connections
-        if not enabled or websocket.headers.get("origin") not in ALLOWED_ORIGINS:
+        if not available() or websocket.headers.get("origin") not in ALLOWED_ORIGINS:
             await websocket.close(1008, "unavailable")
             return
         if connections >= MAX_CONNECTIONS:
@@ -138,7 +167,11 @@ def create_app(mode: str, key: str, backend_url: str) -> FastAPI:
             except ValidationError:
                 await websocket.close(1008, "authentication_required")
                 return
+            if auth.protocol_version != protocol:
+                await websocket.close(1008, "protocol_mismatch")
+                return
             subject = await redeem_ticket(app.state.client, backend_url, key, auth.ticket)
+            del message, text, auth
             if subject is None:
                 await websocket.close(1008, "ticket_rejected")
                 return
@@ -149,10 +182,17 @@ def create_app(mode: str, key: str, backend_url: str) -> FastAPI:
             admitted_subject = subject
             session_id = str(uuid4())
             await websocket.send_json({
-                "type": "ready", "protocol_version": PROTOCOL, "session_id": session_id,
+                "type": "ready", "protocol_version": protocol, "session_id": session_id,
             })
             async with asyncio.timeout(SESSION_TIMEOUT_SECONDS):
-                await stream_frames(websocket, session_id)
+                if engine is None:
+                    await stream_frames(websocket, session_id)
+                else:
+                    images = validated_images(websocket)
+                    try:
+                        await engine.stream(websocket, session_id, images)
+                    finally:
+                        await images.aclose()
         except TimeoutError:
             await websocket.close(1008, "timeout")
         except WebSocketDisconnect:

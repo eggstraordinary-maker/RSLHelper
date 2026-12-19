@@ -1,0 +1,10 @@
+FROM python:3.11-slim
+WORKDIR /service
+COPY demo/requirements.txt ./http.txt
+COPY requirements-mvit.txt .
+RUN python -m pip install --no-cache-dir --only-binary=:all: -r http.txt -r requirements-mvit.txt
+COPY demo/app.py ./recognition/demo/app.py
+COPY runtime.py mvit.py slovo.py ./recognition/
+USER 10001
+EXPOSE 8081
+CMD ["uvicorn", "recognition.runtime:app", "--host", "0.0.0.0", "--port", "8081", "--workers", "1", "--ws", "websockets", "--ws-max-size", "262144", "--ws-max-queue", "1", "--ws-per-message-deflate", "false", "--no-access-log"]
